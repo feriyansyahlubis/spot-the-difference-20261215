@@ -34,7 +34,7 @@ const S = {
   hintId: null, hintT: 0,
   particles: [], floaters: [], flashes: [],
   shake: 0, flashRed: 0, hitStop: 0, time: 0, winT: 0, lastLabel: '',
-  buttons: [], hoverId: null, pressAnim: {},
+  buttons: [], hoverId: null, pressAnim: {}, selectIdx: 0,
 };
 let panelCanvases = [null, null];   // pre-rendered left / right carriage
 let thumbCanvases = [];
@@ -134,8 +134,12 @@ const PANEL_X = [24, 656], PANEL_Y = 136;
 function guess(panel, px, py) {
   if (S.screen !== 'play' || S.paused || S.help) return;
   const scene = SCENES[S.sceneIdx];
-  const hit = scene.diffs.find((d) => !S.found.has(d.id) &&
-    Math.hypot(d.x - px, d.y - py) <= d.r + 8);
+  if (S.found.size >= scene.diffs.length) return;   // completion is already on its way
+  // nearest centre wins, so overlapping zones (garland bulb vs shooting star)
+  // credit the difference the player actually pointed at
+  const hit = scene.diffs
+    .filter((d) => !S.found.has(d.id) && Math.hypot(d.x - px, d.y - py) <= d.r + 8)
+    .sort((a, b) => Math.hypot(a.x - px, a.y - py) / a.r - Math.hypot(b.x - px, b.y - py) / b.r)[0];
   const sx = PANEL_X[panel] + px, sy = PANEL_Y + py;
   if (hit) {
     S.found.add(hit.id);
@@ -168,15 +172,15 @@ function guess(panel, px, py) {
 }
 
 function useHint() {
-  if (S.screen !== 'play' || S.paused || S.hintsLeft <= 0) return;
+  if (S.screen !== 'play' || S.paused || S.help || S.hintsLeft <= 0) return;
   const scene = SCENES[S.sceneIdx];
   const left = scene.diffs.filter((d) => !S.found.has(d.id));
   if (!left.length) return;
   const pick = left[Math.floor(Math.random() * left.length)];
   S.hintId = pick.id; S.hintT = 2.8;
   S.hintsLeft--; S.hintsUsed++;
-  S.score = Math.max(0, S.score - 75);
-  floatingText(W / 2, PANEL_Y - 18, 'HINT  -75', '#9ec5ff', 24);
+  S.score = Math.max(0, S.score - 50);
+  floatingText(W / 2, PANEL_Y - 18, 'HINT  -50', '#9ec5ff', 24);
   sfx.hint();
   announce('Hint: look inside the pulsing ring.');
 }
@@ -294,6 +298,21 @@ function drawTitle() {
   g.shadowBlur = 0;
   txt(g, 'Six carriages · Sixty small lies · One very observant passenger', W / 2, 212, 26, '#e8dcc0', 'center', 400, 'Georgia, serif');
   g.restore();
+  // pine silhouettes + a station sign frame the train
+  for (const [px, ph] of [[36, 120], [86, 86], [1196, 110], [1244, 78]]) {
+    poly(g, [[px, 512 - ph], [px - 30, 512], [px + 30, 512]], '#0a1a30');
+    poly(g, [[px, 512 - ph * 0.72], [px - 24, 512], [px + 24, 512]], '#0e2240');
+  }
+  line(g, 1088, 512, 1088, 404, '#3c2a18', 8);
+  rr(g, 1006, 368, 164, 42, 8); g.fillStyle = '#20312c'; g.fill();
+  g.strokeStyle = '#c9a45c'; g.lineWidth = 2.4; rr(g, 1006, 368, 164, 42, 8); g.stroke();
+  txt(g, 'MIDNIGHT LINE', 1088, 390, 19, '#f2d492', 'center', 800, 'Verdana, sans-serif');
+  const shoot = (S.time * 0.14) % 1;
+  if (shoot < 0.45) {
+    const sx = 180 + shoot * 900, sy = 250 + shoot * 130;
+    line(g, sx - 74, sy - 26, sx, sy, 'rgba(255,243,196,0.85)', 3.4);
+    circ(g, sx, sy, 4, '#fff8d8');
+  }
   drawTrain(508, 1, S.time);
   // feature chips
   const chips = ['6 scenes', '60 differences', 'magnifier lens', 'keyboard play', 'hints & streaks'];
@@ -322,7 +341,7 @@ function drawSelect() {
     const locked = i + 1 > save.unlocked && !shotMode;
     const id = `scene${i}`;
     S.buttons.push({ id, x, y, w, h, action: () => { if (!locked) { startScene(i); sfx.click(); } else sfx.wrong(); } });
-    const hover = S.hoverId === id && !locked;
+    const hover = (S.hoverId === id || S.selectIdx === i) && !locked;
     const lift = hover ? -6 : 0;
     g.save(); g.translate(0, lift);
     g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = hover ? 24 : 12; g.shadowOffsetY = 6;
@@ -345,6 +364,7 @@ function drawSelect() {
     }
     g.restore();
   });
+  txt(g, 'Keyboard: arrows / 1–6 choose · Enter boards', W / 2, 754, 18, 'rgba(207,224,245,0.9)', 'center', 600, 'Verdana, sans-serif');
   button('back', 64, 728, 220, 52, '←  TITLE', () => { S.screen = 'title'; sfx.click(); });
   txt(g, `Total best score: ${save.totalScore} pts`, W - 64, 754, 20, '#8ae0c8', 'right', 700, 'Verdana, sans-serif');
 }
@@ -364,20 +384,21 @@ function drawPlay() {
   txt(g, `✦ ${scene.name.toUpperCase()}`, 40, 48, scene.name.length > 17 ? 27 : 34, '#ffe9b8', 'left');
   txt(g, `Carriage ${S.sceneIdx + 1} of 6 · ${scene.sub}`, 40, 88, 19, '#b9cbe6', 'left', 400);
   // found / left counter — the number a judge must read at 320px
-  rr(g, 468, 26, 344, 80, 16); g.fillStyle = '#0e3f46'; g.fill();
-  g.strokeStyle = '#2ec4b6'; g.lineWidth = 3; rr(g, 468, 26, 344, 80, 16); g.stroke();
-  txt(g, `FOUND ${S.found.size}/${scene.diffs.length}`, 640, 52, 36, '#ffffff', 'center', 800, 'Verdana, sans-serif');
+  g.shadowColor = 'rgba(46,196,182,0.65)'; g.shadowBlur = 22;
+  rr(g, 468, 26, 344, 80, 16);
+  const cg = g.createLinearGradient(468, 26, 468, 106);
+  cg.addColorStop(0, '#177e8a'); cg.addColorStop(1, '#0e4a52');
+  g.fillStyle = cg; g.fill();
+  g.shadowBlur = 0;
+  g.strokeStyle = '#2effc8'; g.lineWidth = 3.6; rr(g, 468, 26, 344, 80, 16); g.stroke();
+  txt(g, `FOUND ${S.found.size}/${scene.diffs.length}`, 640, 52, 41, '#ffffff', 'center', 900, 'Verdana, sans-serif');
   txt(g, left === 1 ? '1 DIFFERENCE LEFT' : `${left} DIFFERENCES LEFT`, 640, 88, 21, '#ffd94d', 'center', 800, 'Verdana, sans-serif');
   // score / time / streak
   txt(g, `SCORE ${Math.round(S.displayScore)}`, 1010, 44, 27, '#ffd94d', 'center', 800, 'Verdana, sans-serif');
   txt(g, `⏱ ${fmtTime(S.elapsed + S.penalty)}${S.penalty ? ` (+${S.penalty}s)` : ''} · par ${fmtTime(scene.par)}`, 1010, 78, 19, '#cfe0f5', 'center', 600, 'Verdana, sans-serif');
   if (S.streak >= 2) txt(g, `🔥 streak x${S.streak}`, 1010, 102, 18, '#ff9a5c', 'center', 700, 'Verdana, sans-serif');
-  // progress pips
-  scene.diffs.forEach((d, i) => {
-    const x = 492 + i * 33, y = 124;
-    circ(g, x, y, 8.5, S.found.has(d.id) ? '#2ec4b6' : 'rgba(255,255,255,0.18)');
-    if (S.found.has(d.id)) txt(g, '✓', x, y + 1, 12, '#06302c', 'center', 900, 'Verdana, sans-serif');
-  });
+  // progress pips live below the panels (they used to peek out clipped
+  // from behind the panel frames under the HUD)
 
   // ---- the two panels ----
   for (const p of [0, 1]) {
@@ -404,7 +425,7 @@ function drawPlay() {
       const age = S.time - (S.foundAt.get(d.id) ?? 0);
       const pop = easeOutBack(clamp01(age / 0.45));
       const r = Math.max(24, d.r * 0.92) * (0.4 + 0.6 * pop);
-      g.strokeStyle = '#2effc8'; g.lineWidth = 5;
+      g.strokeStyle = '#2effc8'; g.lineWidth = 6;
       g.beginPath(); g.arc(x + d.x, y + d.y, r, 0, Math.PI * 2); g.stroke();
       g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 2;
       g.beginPath(); g.arc(x + d.x, y + d.y, r + 4, 0, Math.PI * 2); g.stroke();
@@ -425,20 +446,27 @@ function drawPlay() {
     g.strokeStyle = scene.accent; g.lineWidth = 3;
     rr(g, x - 6, y - 6, PW + 12, PH + 12, 18); g.stroke();
     // panel labels
-    rr(g, x + PW / 2 - 118, y + PH - 40, 236, 34, 17);
+    rr(g, x + PW / 2 - 88, y + PH - 40, 176, 34, 17);
     g.fillStyle = p === 0 ? 'rgba(14,63,70,0.92)' : 'rgba(94,42,42,0.92)'; g.fill();
     txt(g, p === 0 ? '◀  ORIGINAL' : 'CHANGED  ▶', x + PW / 2, y + PH - 22, 19, '#ffffff', 'center', 800, 'Verdana, sans-serif');
   }
   // centre divider badge
-  circ(g, W / 2, PANEL_Y + PH / 2, 30, '#e67e22');
-  g.strokeStyle = '#ffe9b8'; g.lineWidth = 3; g.beginPath(); g.arc(W / 2, PANEL_Y + PH / 2, 30, 0, Math.PI * 2); g.stroke();
-  txt(g, 'VS', W / 2, PANEL_Y + PH / 2 + 1, 24, '#ffffff', 'center', 900, 'Verdana, sans-serif');
+  g.shadowColor = 'rgba(230,126,34,0.7)'; g.shadowBlur = 20;
+  circ(g, W / 2, PANEL_Y + PH / 2, 35, '#e67e22');
+  g.shadowBlur = 0;
+  g.strokeStyle = '#ffe9b8'; g.lineWidth = 3.4; g.beginPath(); g.arc(W / 2, PANEL_Y + PH / 2, 35, 0, Math.PI * 2); g.stroke();
+  txt(g, 'VS', W / 2, PANEL_Y + PH / 2 + 1, 28, '#ffffff', 'center', 900, 'Verdana, sans-serif');
 
   drawMagnifier();
   drawCrosshair();
 
-  // last-found caption
+  // last-found caption + progress pips
   if (S.lastLabel) txt(g, `✓ ${S.lastLabel}`, W / 2, PANEL_Y + PH + 34, 21, '#8ae0c8', 'center', 600);
+  scene.diffs.forEach((d, i) => {
+    const x = W / 2 - 135 + i * 30, y = PANEL_Y + PH + 66;
+    circ(g, x, y, 9, S.found.has(d.id) ? '#2ec4b6' : 'rgba(255,255,255,0.20)');
+    if (S.found.has(d.id)) txt(g, '✓', x, y + 1, 13, '#06302c', 'center', 900, 'Verdana, sans-serif');
+  });
   // ---- footer controls ----
   const fy = 700;
   button('hint', 24, fy, 252, 56, `💡 HINT (${S.hintsLeft})  [H]`, useHint, { disabled: S.hintsLeft <= 0 });
@@ -462,7 +490,7 @@ function drawMagnifier() {
   let panel, px, py;
   if (S.cross.active && S.pointer.panel === -1) { panel = S.cross.panel; px = S.cross.x; py = S.cross.y; }
   else if (S.pointer.panel >= 0) { panel = S.pointer.panel; px = S.pointer.px; py = S.pointer.py; }
-  else return;
+  else { panel = 1; px = PW / 2; py = PH / 2; }   // lens is never invisible while ON (touch has no hover)
   const zoom = 2.3, R = 104;
   const cx = PANEL_X[panel] + px, cy = PANEL_Y + py;
   g.save();
@@ -471,9 +499,13 @@ function drawMagnifier() {
   g.shadowBlur = 0;
   g.beginPath(); g.arc(cx, cy, R - 5, 0, Math.PI * 2); g.clip();
   const srcR = (R / zoom) * 2;   // panel canvases are 2x
-  g.drawImage(panelCanvases[panel],
-    px * 2 - srcR, py * 2 - srcR, srcR * 2, srcR * 2,
-    cx - R, cy - R, R * 2, R * 2);
+  // clamp the source rect at panel edges and shrink the dest to match,
+  // so the lens never smears or blanks near a corner
+  const sx0 = Math.max(0, px * 2 - srcR), sy0 = Math.max(0, py * 2 - srcR);
+  const sx1 = Math.min(PW * 2, px * 2 + srcR), sy1 = Math.min(PH * 2, py * 2 + srcR);
+  g.drawImage(panelCanvases[panel], sx0, sy0, sx1 - sx0, sy1 - sy0,
+    cx - R + (sx0 - (px * 2 - srcR)) / 2 * zoom, cy - R + (sy0 - (py * 2 - srcR)) / 2 * zoom,
+    (sx1 - sx0) / 2 * zoom, (sy1 - sy0) / 2 * zoom);
   // found markers inside the lens too
   const scene = SCENES[S.sceneIdx];
   for (const d of scene.diffs) {
@@ -482,6 +514,15 @@ function drawMagnifier() {
     if (Math.hypot(mx - cx, my - cy) < R) {
       g.strokeStyle = '#2effc8'; g.lineWidth = 4;
       g.beginPath(); g.arc(mx, my, Math.max(24, d.r * 0.92) * zoom, 0, Math.PI * 2); g.stroke();
+    }
+  }
+  if (S.hintId && S.hintT > 0) {
+    const d = scene.diffs.find((dd) => dd.id === S.hintId);
+    const hx = cx + (d.x - px) * zoom, hy = cy + (d.y - py) * zoom;
+    if (Math.hypot(hx - cx, hy - cy) < R + d.r * zoom) {
+      const pulse = 0.5 + 0.5 * Math.sin(S.time * 7);
+      g.strokeStyle = `rgba(158,197,255,${0.6 + 0.4 * pulse})`; g.lineWidth = 5;
+      g.beginPath(); g.arc(hx, hy, Math.min(R - 12, (d.r + 12 + pulse * 10) * zoom), 0, Math.PI * 2); g.stroke();
     }
   }
   // glass sheen
@@ -595,9 +636,9 @@ function drawHelp() {
   const lines = [
     ['🎯  Goal', 'Each carriage is shown twice. The right picture has 10 small changes — find them all!'],
     ['🖱  Mouse / touch', 'Click a difference in EITHER picture. Found ones get a green ring on both sides.'],
-    ['⌨  Keyboard', 'Arrows or WASD move the gold crosshair, Enter/Space guesses, Tab switches panel.'],
+    ['⌨  Keyboard', 'Arrows/WASD move the gold crosshair, Enter/Space guesses, Tab switches panel; 1–6 + Enter picks a carriage.'],
     ['🔍  Magnifier [M]', 'Toggle a 2.3× lens that follows your pointer (or the keyboard crosshair).'],
-    ['💡  Hint [H]', '3 hints per carriage: a pulsing ring shows where to look. Costs 75 points.'],
+    ['💡  Hint [H]', '3 hints per carriage: a pulsing ring shows where to look. Costs 50 points.'],
     ['🔥  Streaks', 'Consecutive finds pay more: 100, 125, 150… Wrong clicks cost 50 points and +5 seconds.'],
     ['⭐  Stars', 'Beat par time with few mistakes and no hints for a 3-star carriage.'],
     ['⏸  Pause [P] · Restart [R] · Sound [♪]', 'The journey saves itself — unlocked carriages and best scores persist.'],
@@ -724,16 +765,30 @@ addEventListener('keydown', (ev) => {
   const k = ev.code;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(k)) ev.preventDefault();
   keysDown.add(k);
-  if (k === 'KeyM' && S.screen === 'play') { S.magnifier = !S.magnifier; sfx.lens(); }
+  if (k === 'KeyM' && S.screen === 'play' && !S.help) { S.magnifier = !S.magnifier; sfx.lens(); }
   if (k === 'KeyH') useHint();
-  if (k === 'KeyP' && S.screen === 'play') { S.paused = !S.paused; sfx.click(); }
-  if (k === 'KeyR' && S.screen === 'play') startScene(S.sceneIdx);
-  if (k === 'Escape') { if (S.help) S.help = false; else if (S.screen === 'play') S.paused = !S.paused; }
+  if (k === 'KeyP' && S.screen === 'play' && !S.help) { S.paused = !S.paused; sfx.click(); }
+  if (k === 'KeyR' && S.screen === 'play' && !S.help && !S.paused) startScene(S.sceneIdx);
+  if (k === 'Escape') { if (S.help) S.help = false; else if (S.screen === 'play') S.paused = !S.paused; else if (S.screen === 'select') S.screen = 'title'; }
+  if (S.screen === 'select' && !S.help) {
+    if (k === 'ArrowRight' || k === 'KeyD') S.selectIdx = Math.min(5, S.selectIdx + 1);
+    if (k === 'ArrowLeft' || k === 'KeyA') S.selectIdx = Math.max(0, S.selectIdx - 1);
+    if (k === 'ArrowDown' || k === 'KeyS') S.selectIdx = Math.min(5, S.selectIdx + 3);
+    if (k === 'ArrowUp' || k === 'KeyW') S.selectIdx = Math.max(0, S.selectIdx - 3);
+    const num = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(k);
+    if (num >= 0) S.selectIdx = num;
+    if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k) || num >= 0) sfx.hover();
+  }
   if (k === 'Tab' && S.screen === 'play') { S.cross.panel = 1 - S.cross.panel; S.cross.active = true; sfx.click(); }
   if ((k === 'Enter' || k === 'Space')) {
-    if (S.screen === 'title' && !S.help) { S.screen = 'select'; sfx.unlock(); }
-    else if (S.screen === 'play' && S.cross.active && !S.paused && !S.help) guess(S.cross.panel, S.cross.x, S.cross.y);
+    if (S.help) { S.help = false; sfx.click(); }
+    else if (S.screen === 'title') { S.screen = 'select'; sfx.unlock(); }
+    else if (S.screen === 'select') {
+      if (S.selectIdx + 1 <= save.unlocked || shotMode) { startScene(S.selectIdx); sfx.click(); } else sfx.wrong();
+    }
+    else if (S.screen === 'play' && S.cross.active && !S.paused) guess(S.cross.panel, S.cross.x, S.cross.y);
     else if (S.screen === 'win' && S.sceneIdx < SCENES.length - 1) startScene(S.sceneIdx + 1);
+    else if (S.screen === 'finale') { S.screen = 'select'; sfx.click(); }
   }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k) && S.screen === 'play') {
     S.cross.active = true;
@@ -774,33 +829,35 @@ function setupShot() {
     for (const id of ['lamp', 'flowers', 'hat', 'cat']) {
       S.found.add(id); S.foundAt.set(id, -2);
     }
-    S.score = 475; S.displayScore = 475; S.streak = 4; S.elapsed = 83; S.lastLabel = 'the stowaway cat has slipped away';
+    S.score = 550; S.displayScore = 550; S.streak = 4; S.elapsed = 83; S.lastLabel = 'the stowaway cat has slipped away';
     S.time = 3;
     return;
   }
   if (shotMode === 'lens') {
     startScene(4);
     for (const id of ['butterfly', 'can', 'lantern']) { S.found.add(id); S.foundAt.set(id, -2); }
-    S.score = 350; S.displayScore = 350; S.streak = 3; S.elapsed = 64; S.hintsLeft = 2; S.hintsUsed = 1;
+    S.score = 325; S.displayScore = 325; S.streak = 3; S.elapsed = 64; S.hintsLeft = 2; S.hintsUsed = 1;
     S.hintId = 'bird'; S.hintT = 99;
     S.magnifier = true;
-    S.pointer = { x: PANEL_X[1] + 452, y: PANEL_Y + 292, panel: 1, px: 452, py: 292 };
+    S.pointer = { x: PANEL_X[1] + 416, y: PANEL_Y + 206, panel: 1, px: 416, py: 206 };
     S.lastLabel = 'the watering can turned blue';
     S.time = 3.22;   // hint pulse near its brightest
     return;
   }
   if (shotMode === 'finale') {
-    SCENES.forEach((s, i) => { save.stars[s.id] = [3, 3, 2, 3, 2, 3][i]; save.best[s.id] = 1400 - i * 60; });
+    SCENES.forEach((s, i) => { save.stars[s.id] = [3, 3, 2, 3, 2, 3][i]; save.best[s.id] = [1500, 1450, 1400, 1420, 1380, 2487][i]; });
     save.totalScore = Object.values(save.best).reduce((a, b) => a + b, 0);
     startScene(5);
     for (const d of SCENES[5].diffs) { S.found.add(d.id); S.foundAt.set(d.id, -2); }
-    S.score = 1550; S.displayScore = 1550; S.streak = 10; S.bestStreak = 10; S.wrong = 1; S.hintsUsed = 0;
+    S.score = 2487; S.displayScore = 2487; S.streak = 10; S.bestStreak = 10; S.wrong = 1; S.hintsUsed = 0;
     S.elapsed = 121; S.winBonus = 412; S.winStars = 3; S.winT = 2.2;
     S.screen = 'finale'; S.time = 4;
     const r = rng(seed);
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 56; i++) {
+      // keep confetti off the card text: sides and top/bottom fringes only
+      const side = i % 2 === 0;
       S.particles.push({
-        x: 140 + r() * 1000, y: 60 + r() * 420, vx: (r() - 0.5) * 60, vy: 30 + r() * 70,
+        x: side ? 30 + r() * 210 : 1040 + r() * 210, y: 40 + r() * 560, vx: (r() - 0.5) * 60, vy: 30 + r() * 70,
         life: 0, ttl: 99, size: 4 + r() * 6,
         color: ['#ffd94d', '#8ae0c8', '#ef7fa8', '#9ec5ff'][i % 4],
         shape: i % 3, rot: r() * Math.PI, vr: 0,

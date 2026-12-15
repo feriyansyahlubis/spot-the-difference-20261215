@@ -268,7 +268,8 @@ function garland(g, x1, x2, y, sag, seed, bulbOverride) {
     const t = i / 12;
     const bx = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * (x1 + x2) / 2 + t * t * x2;
     const by = (1 - t) * (1 - t) * y + 2 * (1 - t) * t * (y + sag * 2) + t * t * y;
-    const c = bulbOverride && i === 6 ? bulbOverride : cols[Math.floor(r() * cols.length)];
+    const rolled = cols[Math.floor(r() * cols.length)];   // always roll: overriding must not reshuffle later bulbs
+    const c = bulbOverride && i === 6 ? bulbOverride : rolled;
     glow(g, bx, by + 8, bulbOverride && i === 6 ? 30 : 17, 'rgba(255,205,110,0.35)');
     circ(g, bx, by + 8, bulbOverride && i === 6 ? 9 : 5, c);
     line(g, bx, by, bx, by + 4, '#2c2118', 2);
@@ -289,13 +290,13 @@ function paintDining(g, A) {
   poster(g, 196, 66, 34, 96, '#20312c', (x, y) => {
     txt(g, 'MENU', x + 17, y + 14, 11, '#f2d492');
     for (let i = 0; i < 5; i++) line(g, x + 6, y + 30 + i * 13, x + 28, y + 30 + i * 13, 'rgba(240,230,200,0.75)', 2.4);
-    if (!A.has('menustar')) txt(g, '★', x + 17, y + 86, 22, '#ffd94d');
+    if (!A.has('menustar')) { circ(g, x + 17, y + 86, 12, 'rgba(255,217,77,0.22)'); txt(g, '★', x + 17, y + 86, 29, '#ffd94d'); }
   });
   wallClock(g, 392, 92, 25, A.has('clock') ? 5.6 : 3.35, A.has('clock') ? 0.4 : 5.5);
   pendantLamp(g, 116, 44, A.has('lamp') ? '#1e8449' : '#b03a2e');
   pendantLamp(g, 300, 44, '#b03a2e');
   pendantLamp(g, 484, 44, '#b03a2e');
-  rug(g, 300, 434, 470, '#7b2d3b', '#a34a56', A.has('rug') ? '#2e6da4' : '#e8c87a');
+  rug(g, 300, 434, 470, '#7b2d3b', '#a34a56', '#e8c87a');
   // two dressed tables with diners
   const table = (cx, vaseFlower, withBottle, cake) => {
     ell(g, cx, 392, 96, 15, 'rgba(0,0,0,0.3)');
@@ -341,7 +342,6 @@ function paintDining(g, A) {
   suitcase(g, 240, 182, 74, 40, '#8a5a2b', '#4a3220', '#2471a3');
   circ(g, 342, 202, 21, '#7b2d3b'); circ(g, 342, 202, 21, null);
   g.strokeStyle = '#c9a45c'; g.lineWidth = 3; g.beginPath(); g.arc(342, 202, 21, 0, TAU); g.stroke();
-  txt(g, 'DINING CAR · No. 1', 300, 452, 15, 'rgba(255,240,205,0.85)');
 }
 
 // ================= Scene 2 — The Sleeper =================
@@ -351,6 +351,7 @@ function paintSleeper(g, A) {
   curtain(g, 228, 44, 26, 176, '#274b73');
   curtain(g, 346, 44, 26, 176, '#274b73');
   garland(g, 40, 560, 40, 26, 7, A.has('garland') ? '#ff3b30' : null);
+  poly(g, [[252, 210], [348, 210], [430, 400], [300, 400]], 'rgba(190,215,255,0.10)'); // moonlight spill
   poster(g, 58, 66, 74, 96, '#16294d', (x, y, w, h) => {
     if (A.has('poster')) { circ(g, x + w / 2, y + 36, 17, '#ffd94d'); for (let i = 0; i < 8; i++) line(g, x + w / 2 + Math.cos(i / 8 * TAU) * 21, y + 36 + Math.sin(i / 8 * TAU) * 21, x + w / 2 + Math.cos(i / 8 * TAU) * 28, y + 36 + Math.sin(i / 8 * TAU) * 28, '#ffd94d', 3); }
     else { circ(g, x + w / 2, y + 36, 16, '#f7e8b0'); circ(g, x + w / 2 + 8, y + 30, 13, '#16294d'); }
@@ -365,9 +366,12 @@ function paintSleeper(g, A) {
   const bunk = (x, blanket, stripe) => {
     // frame posts
     g.fillStyle = '#4a3220'; g.fillRect(x, 168, 10, 218); g.fillRect(x + 196, 168, 10, 218);
-    for (const by of [196, 322]) {
+    [196, 322].forEach((by, bi) => {
       rr(g, x - 4, by, 214, 52, 9); g.fillStyle = blanket; g.fill();
-      g.fillStyle = stripe; g.fillRect(x - 4, by + 34, 214, 9);
+      // only the UPPER bunk's stripe is the difference; the lower keeps its gold
+      g.fillStyle = bi === 0 ? stripe : '#e8c87a'; g.fillRect(x - 4, by + 34, 214, 9);
+      g.fillStyle = 'rgba(255,255,255,0.20)';
+      for (let dx = 18; dx < 200; dx += 30) circ(g, x + dx, by + 18, 3.2, 'rgba(255,255,255,0.20)');
       g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(x - 4, by, 214, 8);
       rr(g, x + 8, by - 16, 58, 30, 11); g.fillStyle = '#f6ecd4'; g.fill();
       g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 2; rr(g, x + 8, by - 16, 58, 30, 11); g.stroke();
@@ -375,7 +379,7 @@ function paintSleeper(g, A) {
       line(g, x + 84, by - 22, x + 204, by - 22, '#c9a45c', 5);
       line(g, x + 100, by - 22, x + 100, by + 2, '#c9a45c', 4);
       line(g, x + 160, by - 22, x + 160, by + 2, '#c9a45c', 4);
-    }
+    });
     // ladder
     line(g, x + 216, 210, x + 216, 392, '#6e4f2a', 6); line(g, x + 240, 210, x + 240, 392, '#6e4f2a', 6);
     for (let i = 0; i < 5; i++) line(g, x + 216, 238 + i * 36, x + 240, 238 + i * 36, '#8a6a3d', 5);
@@ -409,7 +413,7 @@ function paintSleeper(g, A) {
   // reading lamp + book stack on the centre table
   g.fillStyle = '#4a3220'; g.fillRect(268, 330, 64, 8); g.fillRect(294, 338, 12, 52);
   pendantLamp(g, 300, 258, '#274b73');
-  const bookCols = A.has('books') ? ['#2ecc71', '#b03a2e', '#b7950b'] : ['#b03a2e', '#2471a3', '#b7950b'];
+  const bookCols = A.has('books') ? ['#b03a2e', '#2471a3', '#2ecc71'] : ['#b03a2e', '#2471a3', '#b7950b']; // bottom..top
   bookCols.forEach((c, i) => { rr(g, 272 + i * 3, 318 - i * 13, 52 - i * 6, 12, 3); g.fillStyle = c; g.fill(); g.fillStyle = 'rgba(255,240,200,0.8)'; g.fillRect(276 + i * 3, 322 - i * 13, 30, 3); });
   cupSaucer(g, 318, 330, 0.75, '#6c3483');
   // alarm clock on the floor table
@@ -429,7 +433,6 @@ function paintSleeper(g, A) {
     rr(g, 32, 177, 62, 24, 12); g.fillStyle = '#ef7fa8'; g.fill();
     circ(g, 38, 189, 8, '#d95f8c'); circ(g, 88, 189, 8, '#d95f8c');
   }
-  txt(g, 'SLEEPER · No. 2', 300, 458, 14, 'rgba(255,240,205,0.8)');
 }
 
 // ================= Scene 3 — The Library Car =================
@@ -482,6 +485,11 @@ function paintLibrary(g, A) {
     glow(g, cx, 198, 20, 'rgba(255,200,100,0.55)');
     ell(g, cx, 198, 4, 7, '#ffcf5c');
   }
+  // brass medallion on the mantel shelf — turns blue in the changed panel
+  circ(g, 300, 228, 17, A.has('medallion') ? '#2471a3' : '#c9a45c');
+  circ(g, 300, 228, 12, A.has('medallion') ? '#5ec8d8' : '#e8c87a');
+  txt(g, '★', 300, 229, 17, A.has('medallion') ? '#ffffff' : '#7b2d3b');
+  line(g, 300, 245, 300, 252, '#5a3d22', 5);
   // globe left, telescope right
   line(g, 196, 372, 196, 322, '#4a3220', 7); ell(g, 196, 376, 30, 8, '#4a3220');
   g.save(); g.translate(196, 282); g.rotate(-0.32);
@@ -521,13 +529,12 @@ function paintLibrary(g, A) {
     g.fillRect(-32 + i * 8, -32 + j * 8, 8, 8);
   }
   g.restore();
-  const pawn = (x, y, c) => { circ(g, x, y - 12, 5, c); poly(g, [[x - 6, y], [x + 6, y], [x + 3, y - 9], [x - 3, y - 9]], c); };
+  const pawn = (x, y, c) => { circ(g, x, y - 16, 7, c); poly(g, [[x - 8, y], [x + 8, y], [x + 4, y - 12], [x - 4, y - 12]], c); ell(g, x, y + 1, 9, 3, c); };
   pawn(152, 348, '#f6ecd4'); pawn(168, 342, '#2c2118'); pawn(184, 348, '#f6ecd4');
   if (!A.has('chess')) pawn(196, 340, '#2c2118');
   cupSaucer(g, 128, 358, 0.8, '#b03a2e');
   plantPot(g, 556, 396, 0.9, '#2e7d46', A.has('plant') ? '#9ec5ff' : '#ef7fa8');
   rug(g, 300, 436, 430, '#4a1f2e', '#6e3049', '#e8c87a');
-  txt(g, 'LIBRARY CAR · No. 3', 300, 458, 14, 'rgba(255,240,205,0.8)');
 }
 
 // ================= Scene 4 — The Kitchen Car =================
@@ -614,12 +621,17 @@ function paintKitchen(g, A) {
   line(g, cx + 24, 322, cx + 58, 344, '#f6f2e8', 15);
   ell(g, cx + 72, 340, 34, 7, '#c8ccd2');
   rr(g, cx + 52, 318, 40, 20, 6); g.fillStyle = '#f7d9e3'; g.fill();
-  if (!A.has('cherry')) circ(g, cx + 72, 314, 7, '#c0392b');
+  if (!A.has('cherry')) { circ(g, cx + 72, 313, 9.5, '#c0392b'); circ(g, cx + 68, 309, 3, 'rgba(255,255,255,0.65)'); }
   line(g, cx + 72, 314, cx + 78, 304, '#2e7d46', 2.6);
   // prep table right: tomatoes, bread, utensil crock
   g.fillStyle = '#7a4a2a'; g.fillRect(392, 330, 184, 12);
   g.fillRect(402, 342, 12, 58); g.fillRect(554, 342, 12, 58);
   g.fillStyle = '#5e3a20'; g.fillRect(392, 366, 184, 8);
+  // stack of plates on the under-shelf — turns blue in the changed panel
+  for (let i = 0; i < 3; i++) {
+    ell(g, 486, 362 - i * 7, 36 - i * 5, 9, A.has('plates') ? '#2471a3' : '#eef2f4');
+    ell(g, 486, 359 - i * 7, 27 - i * 5, 6, A.has('plates') ? '#5ec8d8' : '#ffffff');
+  }
   rr(g, 404, 312, 74, 18, 6); g.fillStyle = '#c9a45c'; g.fill(); // board
   const tomatoes = A.has('tomatoes') ? 2 : 4;
   for (let i = 0; i < tomatoes; i++) {
@@ -650,7 +662,6 @@ function paintKitchen(g, A) {
   else { circ(g, 552, 262, 11, '#27ae60'); txt(g, '✓', 552, 263, 14, '#ffffff'); }
   circ(g, 522, 286, 8, '#2471a3'); circ(g, 552, 296, 8, '#e67e22');
   cat(g, 120, 424, 0.85, '#3c3c46', { tailTip: '#f0e6d2' });
-  txt(g, 'KITCHEN CAR · No. 4', 300, 458, 14, 'rgba(70,50,30,0.85)');
 }
 
 // ================= Scene 5 — The Greenhouse Car =================
@@ -756,9 +767,11 @@ function paintGreenhouse(g, A) {
   ell(g, bx, by, 4.6, 15, '#2c2118');
   line(g, bx, by - 13, bx - 10, by - 26, '#2c2118', 2.2); line(g, bx, by - 13, bx + 10, by - 26, '#2c2118', 2.2);
   circ(g, bx - 11, by - 27, 3, '#ffd94d'); circ(g, bx + 11, by - 27, 3, '#ffd94d');
-  if (!A.has('bird')) {
+  { // the branch stays; only the bird flies off
     const px = 416, py = 212;
-    line(g, px - 34, py + 16, px + 38, py + 8, '#5e3a20', 6);
+    line(g, px - 40, py + 18, px + 44, py + 8, '#5e3a20', 7);
+    ell(g, px - 30, py + 8, 13, 6, '#2e8b57', -0.5); ell(g, px + 34, py + 2, 12, 6, '#3fae6a', 0.4);
+    if (!A.has('bird')) {
     ell(g, px, py, 20, 14, '#e67e22', -0.25);
     circ(g, px + 17, py - 11, 10, '#f39c2c');
     poly(g, [[px + 26, py - 12], [px + 38, py - 8], [px + 26, py - 5]], '#c0392b');
@@ -766,6 +779,7 @@ function paintGreenhouse(g, A) {
     ell(g, px - 2, py - 2, 13, 8, '#ca6f1e', -0.4);
     poly(g, [[px - 18, py + 2], [px - 38, py + 14], [px - 14, py + 12]], '#a5522f');
     line(g, px + 2, py + 13, px + 2, py + 20, '#5a4632', 2.6); line(g, px + 10, py + 12, px + 10, py + 19, '#5a4632', 2.6);
+    }
   }
   // snail on the path
   const sx = 452, sy = 442;
@@ -787,7 +801,6 @@ function paintGreenhouse(g, A) {
   rr(g, 538, 316, 36, 44, 8); g.fillStyle = '#2c2118'; g.fill();
   rr(g, 544, 322, 24, 32, 6); g.fillStyle = A.has('lantern') ? '#8ae0c8' : '#ffcf5c'; g.fill();
   poly(g, [[534, 318], [578, 318], [556, 298]], '#2c2118');
-  txt(g, 'GREENHOUSE CAR · No. 5', 300, 458, 14, 'rgba(230,255,240,0.85)');
 }
 
 // ================= Scene 6 — The Engine & Mail Car =================
@@ -861,11 +874,13 @@ function paintEngine(g, A) {
   lever(312, 0.3, '#e67e22');
   // conductor with lantern
   person(g, 392, 268, 1.12, '#274b73', '#c98a5e', { hat: '#1c2c44', scarf: '#e67e22' });
-  circ(g, 392, 232, 6, A.has('badge') ? '#ff3b30' : '#ffd94d'); // cap badge
+  circ(g, 392, 232, 9, A.has('badge') ? '#ff3b30' : '#ffd94d'); // cap badge
+  g.strokeStyle = '#fff6da'; g.lineWidth = 2; g.beginPath(); g.arc(392, 232, 9, 0, TAU); g.stroke();
+  txt(g, '★', 392, 233, 11, '#7a4a12');
   const lx = 452, ly = 330;
   glow(g, lx, ly, 52, 'rgba(255,196,96,0.5)');
   rr(g, lx - 17, ly - 24, 34, 48, 8); g.fillStyle = '#2c2118'; g.fill();
-  rr(g, lx - 11, ly - 17, 22, 34, 6); g.fillStyle = A.has('lantern') ? '#8ae0c8' : '#ffcf5c'; g.fill();
+  rr(g, lx - 11, ly - 17, 22, 34, 6); g.fillStyle = '#ffcf5c'; g.fill();
   g.beginPath(); g.arc(lx, ly - 26, 13, Math.PI, TAU); g.strokeStyle = '#2c2118'; g.lineWidth = 5; g.stroke();
   // mail sacks + suitcase stack (right)
   const sack = (x, y, s, label) => {
@@ -878,6 +893,21 @@ function paintEngine(g, A) {
   sack(486, 404, 0.82, 'POST');
   suitcase(g, 452, 238, 104, 58, '#7a4a2a', A.has('strap') ? '#c0392b' : '#3c2413', '#e8c87a');
   suitcase(g, 470, 188, 80, 46, '#274b73', '#16294d', null);
+  // timetable board (right wall) + hanging tools + floor grates
+  poster(g, 448, 54, 124, 86, '#20312c', (x, y, w) => {
+    txt(g, 'TIMETABLE', x + w / 2, y + 16, 14, '#f2d492');
+    for (let i = 0; i < 4; i++) {
+      txt(g, ['23:10', '00:40', '02:15', '04:05'][i], x + 30, y + 36 + i * 13, 12, '#e8dcc0');
+      line(g, x + 56, y + 36 + i * 13, x + w - 14, y + 36 + i * 13, 'rgba(240,230,200,0.55)', 2.2);
+    }
+  });
+  for (const [tx, kind] of [[352, 'wrench'], [376, 'keys']]) {
+    circ(g, tx, 176, 4, '#c9a45c');
+    if (kind === 'wrench') { line(g, tx, 180, tx + 4, 212, '#9aa0a8', 6); circ(g, tx + 5, 218, 8, '#9aa0a8'); circ(g, tx + 8, 214, 5, '#3a4149'); }
+    else { line(g, tx, 180, tx, 196, '#c9a45c', 3); circ(g, tx - 6, 204, 7, null); g.strokeStyle = '#e8c87a'; g.lineWidth = 3.4; g.beginPath(); g.arc(tx - 6, 204, 7, 0, TAU); g.stroke(); line(g, tx + 2, 198, tx + 8, 214, '#e8c87a', 4); }
+  }
+  g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 3;
+  for (const gx of [250, 330, 410]) { rr(g, gx, 424, 64, 26, 5); g.stroke(); for (let i = 1; i < 5; i++) line(g, gx + i * 13, 426, gx + i * 13, 448, 'rgba(0,0,0,0.4)', 3); }
   // route map board (left wall)
   poster(g, 30, 56, 128, 92, '#e8dcc0', (x, y, w, h) => {
     txt(g, 'ROUTE', x + w / 2, y + 15, 14, '#4a3826');
@@ -887,7 +917,7 @@ function paintEngine(g, A) {
     g.quadraticCurveTo(x + 96, y + 64, x + w - 16, y + 30); g.stroke();
     g.setLineDash([]);
     for (const [dx, dy] of [[16, h - 18], [76, 52], [w - 16, 30]]) { circ(g, x + dx, y + dy, 6, '#2471a3'); circ(g, x + dx, y + dy, 2.6, '#ffffff'); }
-    if (!A.has('mapdot')) { circ(g, x + 48, y + 42, 7, '#e67e22'); txt(g, '★', x + 48, y + 43, 11, '#ffffff'); }
+    if (!A.has('mapdot')) { circ(g, x + 48, y + 42, 10, '#e67e22'); txt(g, '★', x + 48, y + 43, 15, '#ffffff'); }
   });
   // coal pile + shovel
   for (let i = 0; i < 9; i++) {
@@ -901,10 +931,9 @@ function paintEngine(g, A) {
     g.strokeStyle = '#8a6a3d'; g.lineWidth = 5; g.beginPath(); g.arc(204, 388, 8, 0, TAU); g.stroke();
   }
   // number plate
-  circ(g, 300, 228, 21, '#b03a2e');
-  g.strokeStyle = '#e8c87a'; g.lineWidth = 3; g.beginPath(); g.arc(300, 228, 21, 0, TAU); g.stroke();
-  txt(g, A.has('number') ? '9' : '7', 300, 229, 26, '#fff6da');
-  txt(g, 'ENGINE & MAIL · No. 6', 300, 458, 14, 'rgba(255,240,205,0.85)');
+  circ(g, 300, 228, 25, '#b03a2e');
+  g.strokeStyle = '#e8c87a'; g.lineWidth = 3.4; g.beginPath(); g.arc(300, 228, 25, 0, TAU); g.stroke();
+  txt(g, A.has('number') ? '9' : '7', 300, 229, 32, '#fff6da');
 }
 
 // ================= scene registry: 6 carriages x 10 differences = 60 =================
@@ -914,7 +943,7 @@ export const SCENES = [
     accent: '#2ec4b6',
     diffs: [
       { id: 'moon', x: 328, y: 100, r: 30, label: 'the moon has left the middle window' },
-      { id: 'lamp', x: 116, y: 68, r: 34, label: 'the left lamp shade turned green' },
+      { id: 'lamp', x: 116, y: 60, r: 34, label: 'the left lamp shade turned green' },
       { id: 'clock', x: 392, y: 92, r: 32, label: 'the clock tells a different time' },
       { id: 'menustar', x: 213, y: 152, r: 26, label: 'the gold star vanished from the menu' },
       { id: 'flowers', x: 168, y: 256, r: 38, label: 'the table flowers changed colour' },
@@ -929,14 +958,14 @@ export const SCENES = [
     id: 'sleeper', name: 'The Sleeper', sub: 'Bunks, teddies & a ticking alarm', paint: paintSleeper, par: 160,
     accent: '#b388ff',
     diffs: [
-      { id: 'shooting', x: 300, y: 92, r: 44, label: 'the shooting star fizzled out' },
-      { id: 'garland', x: 300, y: 74, r: 30, label: 'one garland bulb glows red' },
+      { id: 'shooting', x: 284, y: 94, r: 38, label: 'the shooting star fizzled out' },
+      { id: 'garland', x: 300, y: 72, r: 30, label: 'one garland bulb glows red' },
       { id: 'poster', x: 95, y: 102, r: 40, label: 'the moon poster became a sun' },
       { id: 'blanket', x: 130, y: 234, r: 52, label: 'the blanket stripe turned green' },
       { id: 'pillow', x: 63, y: 189, r: 38, label: 'the square pillow became a pink bolster' },
       { id: 'teddy', x: 168, y: 300, r: 40, label: 'the teddy bear is missing' },
-      { id: 'books', x: 298, y: 300, r: 38, label: 'the top book changed colour' },
-      { id: 'alarm', x: 452, y: 286, r: 40, label: 'the alarm clock lost its bells' },
+      { id: 'books', x: 296, y: 298, r: 34, label: 'the top book changed colour' },
+      { id: 'alarm', x: 452, y: 280, r: 38, label: 'the alarm clock lost its bells' },
       { id: 'slipper', x: 172, y: 428, r: 34, label: 'one slipper has wandered off' },
       { id: 'sticker', x: 450, y: 414, r: 36, label: 'the suitcase star sticker peeled away' },
     ],
@@ -945,8 +974,8 @@ export const SCENES = [
     id: 'library', name: 'The Library Car', sub: 'Firelight, chess & a telescope', paint: paintLibrary, par: 170,
     accent: '#ff9a5c',
     diffs: [
-      { id: 'portrait', x: 194, y: 86, r: 38, label: 'the portrait sitter lost his hat' },
-      { id: 'bookgap', x: 85, y: 172, r: 40, label: 'a book is missing from the shelf' },
+      { id: 'portrait', x: 194, y: 78, r: 36, label: 'the portrait sitter lost his hat' },
+      { id: 'bookgap', x: 108, y: 170, r: 36, label: 'a book is missing from the shelf' },
       { id: 'globe', x: 196, y: 282, r: 48, label: 'the globe turned red' },
       { id: 'fire', x: 300, y: 332, r: 44, label: 'the fire has burned low' },
       { id: 'telescope', x: 452, y: 306, r: 52, label: 'the telescope swung level' },
@@ -954,7 +983,7 @@ export const SCENES = [
       { id: 'chess', x: 196, y: 338, r: 30, label: 'a chess pawn has been captured' },
       { id: 'cat', x: 504, y: 330, r: 46, label: 'the library cat turned black' },
       { id: 'plant', x: 556, y: 362, r: 42, label: 'the plant flowers turned blue' },
-      { id: 'rug', x: 300, y: 436, r: 44, label: 'the rug medallion changed colour' },
+      { id: 'medallion', x: 300, y: 228, r: 34, label: 'the mantel medallion turned blue' },
     ],
   },
   {
@@ -970,20 +999,20 @@ export const SCENES = [
       { id: 'tomatoes', x: 456, y: 306, r: 40, label: 'two tomatoes rolled away' },
       { id: 'utensil', x: 390, y: 190, r: 38, label: 'a spoon became a fork' },
       { id: 'magnet', x: 552, y: 262, r: 32, label: 'the fridge magnet became a star' },
-      { id: 'rug', x: 300, y: 436, r: 40, label: 'the floor pattern shifted' },
+      { id: 'plates', x: 486, y: 354, r: 38, label: 'the shelf plates turned blue' },
     ],
   },
   {
     id: 'greenhouse', name: 'The Greenhouse Car', sub: 'Glass, ferns & a very calm snail', paint: paintGreenhouse, par: 170,
     accent: '#3fae6a',
     diffs: [
-      { id: 'basket', x: 300, y: 96, r: 48, label: 'the middle basket flowers turned blue' },
+      { id: 'basket', x: 300, y: 92, r: 44, label: 'the middle basket flowers turned blue' },
       { id: 'butterfly', x: 196, y: 196, r: 40, label: 'the butterfly changed colour' },
       { id: 'bird', x: 416, y: 206, r: 44, label: 'the little bird flew off' },
-      { id: 'benchflower', x: 164, y: 272, r: 38, label: 'one bench flower turned red' },
+      { id: 'benchflower', x: 154, y: 266, r: 36, label: 'one bench flower turned red' },
       { id: 'palmflower', x: 486, y: 284, r: 38, label: 'the palm flower is missing' },
       { id: 'cushion', x: 270, y: 392, r: 40, label: 'the bench cushion turned orange' },
-      { id: 'can', x: 168, y: 418, r: 52, label: 'the watering can turned blue' },
+      { id: 'can', x: 158, y: 418, r: 50, label: 'the watering can turned blue' },
       { id: 'snail', x: 446, y: 434, r: 40, label: "the snail's shell turned blue" },
       { id: 'mushroom', x: 66, y: 424, r: 34, label: 'one mushroom turned blue' },
       { id: 'lantern', x: 556, y: 338, r: 40, label: 'the lantern glows green' },
@@ -1007,17 +1036,6 @@ export const SCENES = [
   },
 ];
 
-// Library & kitchen take their 10th difference from a floor medallion /
-// serving tray painted here, on top of the scene, so it is always real.
 export function paintScene(g, scene, altered) {
   scene.paint(g, altered);
-  if (scene.id === 'library') {
-    circ(g, 108, 434, 17, altered.has('rug') ? '#2e6da4' : '#e8c87a');
-    txt(g, '★', 108, 435, 19, altered.has('rug') ? '#ffffff' : '#7b2d3b');
-  }
-  if (scene.id === 'kitchen') {
-    ell(g, 486, 442, 36, 12, altered.has('rug') ? '#2471a3' : '#c8ccd2');
-    ell(g, 486, 439, 27, 8, altered.has('rug') ? '#5ec8d8' : '#eef2f4');
-    circ(g, 474, 438, 5, '#c0392b'); circ(g, 492, 440, 5, '#e67e22');
-  }
 }

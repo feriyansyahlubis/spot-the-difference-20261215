@@ -22,8 +22,9 @@ the Engine & Mail Car at the end of the line.
   pointer or the keyboard crosshair, markers and all.
 - **Full keyboard play** — arrows/WASD move a gold crosshair (with a mirror
   ghost on the other panel), Enter/Space guesses, Tab switches panel,
-  Shift for fine movement.
-- **Hints, streaks, stars** — 3 pulsing-ring hints per carriage, streak
+  Shift for fine movement; 1–6 + Enter picks a carriage, so the whole
+  journey is playable without a mouse.
+- **Hints, streaks, stars** — 3 pulsing-ring hints per carriage (−50 pts each), streak
   bonuses that climb 100 → 125 → 150…, wrong-click penalties (−50, +5s),
   par times and a 1–3 star rating per carriage.
 - **Journey progression** — carriages unlock as you clear them; best scores,
